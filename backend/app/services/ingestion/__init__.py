@@ -1,0 +1,1 @@
+"""Immutable repository snapshot ingestion."""
