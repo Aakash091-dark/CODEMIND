@@ -1,1 +1,5 @@
-"""Database models are added with the first persistence-backed feature."""
+"""Database models."""
+
+from app.models.user import User
+
+__all__ = ["User"]

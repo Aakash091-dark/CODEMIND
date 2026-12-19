@@ -1,10 +1,46 @@
 "use client";
-import { Bell, Github, LockKeyhole, Settings2, Users } from "lucide-react";
-import { useState } from "react";
-import { PageHeading } from "@/components/ui/workspace-primitives";
 
-export function Settings() {
-  const [enabled, setEnabled] = useState([true, true, false]);
-  const toggles = ["Index repositories automatically", "Email me about critical findings", "Include anonymous product analytics"];
-  return <><PageHeading eyebrow="WORKSPACE" title="Settings" description="Manage your workspace preferences and integrations." /><div className="settings-layout"><aside className="panel settings-nav"><button className="active"><Settings2 size={15} /> General</button><button><Users size={15} /> Members</button><button><Github size={15} /> Integrations</button><button><Bell size={15} /> Notifications</button><button><LockKeyhole size={15} /> Security</button></aside><section className="panel settings-panel"><div className="settings-section"><h2>Workspace profile</h2><p>Update the name and details for your team workspace.</p><label className="field-label">Workspace name</label><input className="text-input" defaultValue="Acme Engineering" /><label className="field-label">Workspace URL</label><div className="url-input"><span>codemind.app/</span><input defaultValue="acme-engineering" /></div><button className="button button-dark">Save changes</button></div><div className="settings-divider" /><div className="settings-section"><h2>Preferences</h2><p>Choose how CODEMIND works for your team.</p>{toggles.map((label, index) => <div className="preference-row" key={label}><div><strong>{label}</strong><span>{index === 0 ? "Start an index when new commits are pushed." : index === 1 ? "We'll send an email when critical issues are found." : "Help us improve CODEMIND with usage data."}</span></div><button className={`toggle ${enabled[index] ? "on" : ""}`} aria-label={label} aria-pressed={enabled[index]} onClick={() => setEnabled(enabled.map((value, i) => i === index ? !value : value))}><i /></button></div>)}</div><div className="settings-divider" /><div className="settings-section connected-section"><div><h2>GitHub integration</h2><p>Connect GitHub to import repositories and review pull requests.</p></div><div className="integration-status"><Github size={17} /><span>Not connected</span><button className="button button-outline">Connect</button></div></div></section></div></>;
+import { Github } from "lucide-react";
+import type { AuthUser } from "@/lib/auth";
+import { EmptyState, PageHeading } from "@/components/ui/workspace-primitives";
+
+export function Settings({ user }: { user: AuthUser }) {
+  return (
+    <>
+      <PageHeading
+        eyebrow="ACCOUNT"
+        title="Settings"
+        description="Account details and connected services."
+      />
+      <div className="settings-layout">
+        <section className="panel settings-panel">
+          <div className="settings-section">
+            <h2>Account</h2>
+            <p>These details are loaded from your CODEMIND account.</p>
+            <dl className="account-details">
+              <div>
+                <dt>Name</dt>
+                <dd>{user.display_name}</dd>
+              </div>
+              <div>
+                <dt>Email</dt>
+                <dd>{user.email}</dd>
+              </div>
+              <div>
+                <dt>Account ID</dt>
+                <dd>{user.id}</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+        <section className="panel settings-panel">
+          <EmptyState
+            icon={Github}
+            title="No integrations connected"
+            description="Connected source-control and notification integrations will be listed here when configured."
+          />
+        </section>
+      </div>
+    </>
+  );
 }

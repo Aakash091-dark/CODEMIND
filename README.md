@@ -45,6 +45,9 @@ Requirements: Docker Desktop with Compose.
 
 ```powershell
 Copy-Item .env.example .env
+# Set DATABASE_URL to a NEW Neon connection string after rotating
+# the credential shared in chat. Replace CODEMIND_SECRET_KEY with a
+# randomly generated secret of at least 32 characters.
 docker compose up --build
 ```
 
@@ -65,16 +68,23 @@ npm run dev
 Requirements: Python 3.11 or later.
 
 ```powershell
+Set-Location backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r backend\requirements-dev.txt
-python -m uvicorn app.main:app --app-dir backend --reload
+python -m pip install -r requirements.txt
+python main.py
 ```
+
+The backend reads `DATABASE_URL` and `CODEMIND_SECRET_KEY` from its environment or the root `.env`. Use the `postgresql+psycopg://` driver prefix; Neon connection strings must enable TLS (`sslmode=require`). Never commit `.env` or paste a database URL into source code.
+
+`python main.py` applies pending Alembic migrations before starting the development server. To run migrations separately, use `python -m alembic upgrade head`, then `python -m uvicorn app.main:app --reload`.
 
 Run backend tests from the repository root with `python -m pytest backend\app\tests`.
 
 ## Current implementation and boundaries
 
-The public pages and product routes work, with interactive demo data shared across dashboard routes. The API currently implements only `GET /api/v1/health`; Postgres and Redis are available in Compose but are not yet connected. Authentication, GitHub OAuth, repository indexing, real AI answers, scanner execution, and sandboxed tests remain future work. The interface identifies itself as demo mode and does not claim that sample metrics are live analysis.
+The API persists user accounts in the configured PostgreSQL database and includes signup, signin, current-user, signout, and health endpoints. Passwords are Argon2-hashed; signup/signin return signed JWT bearer tokens containing the user's ID and identity claims. The frontend stores the access token for the current browser tab and sends it as `Authorization: Bearer ...` on authenticated API calls. Database changes use Alembic migrations.
+
+Repository indexing, GitHub OAuth, real AI answers, scanner execution, and sandboxed tests remain future work. The frontend no longer displays fabricated repository, analysis, usage, or analytics values; product screens show empty states until those services provide real data. The signed-in account profile is loaded from the API.
 
 See [docs/architecture.md](docs/architecture.md), [docs/api.md](docs/api.md), [docs/database.md](docs/database.md), [docs/security.md](docs/security.md), and [docs/deployment.md](docs/deployment.md) for implementation boundaries and next steps.

@@ -1,10 +1,23 @@
 "use client";
-import { Check, Code2, ShieldCheck, Sparkles, Terminal } from "lucide-react";
-import { useState } from "react";
-import { PageHeading } from "@/components/ui/workspace-primitives";
+
+import { Code2 } from "lucide-react";
+import { EmptyState, PageHeading } from "@/components/ui/workspace-primitives";
 
 export function Tests() {
-  const [selectedFile, setSelectedFile] = useState("src/services/billing.py");
-  const [generated, setGenerated] = useState(false);
-  return <><PageHeading eyebrow="CODE INTELLIGENCE" title="Test generation" description="Create useful test drafts from the code you select. Review before running." /><div className="test-layout"><section className="panel test-config"><div className="panel-heading"><div><h2>Configure test generation</h2><p>Choose a function to build a test draft</p></div><span className="step-count">01 / 02</span></div><label className="field-label" htmlFor="test-repo">Repository</label><select className="form-select" id="test-repo"><option>platform-api</option><option>web-dashboard</option><option>event-worker</option></select><label className="field-label" htmlFor="test-file">Source file</label><select className="form-select" id="test-file" value={selectedFile} onChange={(event) => { setSelectedFile(event.target.value); setGenerated(false); }}><option>src/services/billing.py</option><option>src/auth/token_service.py</option><option>src/api/routes/users.py</option></select><div className="function-picker"><span className="context-label">FUNCTIONS FOUND</span>{["calculate_discount", "apply_coupon", "calculate_invoice_total"].map((fn, index) => <button key={fn} className={`function-option ${index === 0 ? "selected" : ""}`}><Code2 size={14} /><span>{fn}<small>Lines {64 + index * 18}–{81 + index * 18}</small></span>{index === 0 && <Check size={15} />}</button>)}</div><button className="button button-dark generate-button" onClick={() => setGenerated(true)}><Sparkles size={15} /> Generate test draft</button><div className="sandbox-note"><ShieldCheck size={15} /><span>Generated code is a draft. It will not run until you review and approve it.</span></div></section><section className="panel test-preview"><div className="panel-heading"><div><h2>Test preview</h2><p>{generated ? "Draft generated · Review before use" : "Your generated tests will appear here"}</p></div><button className="select-button"><Code2 size={14} /> Python</button></div>{generated ? <div className="code-preview"><div className="code-toolbar"><span>test_billing.py</span><span className="draft-badge"><span /> Draft</span></div><pre><code><span className="code-purple">import</span> pytest{"\n"}<span className="code-purple">from</span> src.services.billing <span className="code-purple">import</span> {selectedFile.includes("billing") ? "calculate_discount" : "calculate_discount"}{"\n\n"}<span className="code-purple">def</span> <span className="code-blue">test_calculate_discount_with_valid_values</span>():{"\n"}    result = calculate_discount(<span className="code-orange">100</span>, <span className="code-orange">20</span>){"\n"}    <span className="code-purple">assert</span> result == <span className="code-orange">20</span>{"\n\n"}<span className="code-purple">def</span> <span className="code-blue">test_calculate_discount_with_zero_percent</span>():{"\n"}    result = calculate_discount(<span className="code-orange">100</span>, <span className="code-orange">0</span>){"\n"}    <span className="code-purple">assert</span> result == <span className="code-orange">0</span></code></pre><div className="test-preview-actions"><button className="button button-outline" onClick={() => setGenerated(false)}>Discard draft</button><button className="button button-dark" onClick={() => setGenerated(false)}><Check size={15} /> Approve draft</button></div></div> : <div className="empty-preview"><div><Terminal size={24} /></div><strong>Ready when you are</strong><span>Pick a function and generate your first test draft.</span></div>}</section></div></>;
+  return (
+    <>
+      <PageHeading
+        eyebrow="CODE INTELLIGENCE"
+        title="Test generation"
+        description="Review generated test drafts based on source from your repositories."
+      />
+      <section className="panel">
+        <EmptyState
+          icon={Code2}
+          title="No source files available"
+          description="Connect and index a repository before generating tests from its code."
+        />
+      </section>
+    </>
+  );
 }

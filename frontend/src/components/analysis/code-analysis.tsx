@@ -1,17 +1,23 @@
 "use client";
-import { ArrowRight, CheckCircle2, Clock3, FileCode2, Filter, MoreHorizontal, ShieldAlert, Zap } from "lucide-react";
-import { useState } from "react";
-import { PageHeading, StatCard } from "@/components/ui/workspace-primitives";
+
+import { ShieldAlert } from "lucide-react";
+import { EmptyState, PageHeading } from "@/components/ui/workspace-primitives";
 
 export function Analysis() {
-  const [category, setCategory] = useState("All findings");
-  const findings = [
-    { severity: "Critical", title: "Unsanitized input in SQL query", file: "src/db/queries.py", line: "47", rule: "python.lang.security.sql-injection", repo: "platform-api" },
-    { severity: "High", title: "Hardcoded secret detected", file: "src/config/settings.py", line: "23", rule: "generic.secrets.security.detected-private-key", repo: "platform-api" },
-    { severity: "High", title: "Insecure direct object reference", file: "src/api/routes/users.py", line: "108", rule: "python.django.security.audit.path-traversal", repo: "platform-api" },
-    { severity: "Medium", title: "Function has high cyclomatic complexity", file: "src/services/billing.py", line: "64", rule: "complexity.cyclomatic", repo: "platform-api" },
-    { severity: "Medium", title: "Dependency has a known vulnerability", file: "requirements.txt", line: "12", rule: "dependency.audit.advisory", repo: "platform-api" }
-  ];
-  const visible = category === "All findings" ? findings : findings.filter((finding) => finding.severity === category);
-  return <><PageHeading eyebrow="CODE INTELLIGENCE" title="Code analysis" description="Prioritize real issues with evidence from trusted analysis tools." action={<button className="button button-dark"><Zap size={15} /> Run analysis</button>} /><div className="stats-grid analysis-stats"><StatCard label="Total findings" value="24" change="−12%" detail="vs last scan" icon={ShieldAlert} tone="orange" /><StatCard label="Critical" value="02" change="−1" detail="since last scan" icon={ShieldAlert} tone="red" /><StatCard label="Resolved this month" value="18" change="+6" detail="vs last month" icon={CheckCircle2} tone="green" /><StatCard label="Last scan" value="12m" change="+" detail="All checks passed" icon={Clock3} tone="blue" /></div><section className="panel findings-panel"><div className="panel-heading repo-toolbar"><div><h2>Findings <span className="count-pill">{visible.length}</span></h2><p>Detected on platform-api · commit a8c21f9</p></div><div className="table-actions"><select className="select-button native-select" value={category} onChange={(event) => setCategory(event.target.value)}><option>All findings</option><option>Critical</option><option>High</option><option>Medium</option></select><button className="select-button"><Filter size={14} /> Filters</button></div></div><div className="findings-list">{visible.map((finding) => <article className="finding-row" key={finding.title}><div className={`finding-severity ${finding.severity.toLowerCase()}`}><ShieldAlert size={16} /></div><div className="finding-main"><div className="finding-title-line"><strong>{finding.title}</strong><span className={`severity-tag ${finding.severity.toLowerCase()}`}>{finding.severity}</span></div><div className="finding-meta"><span><FileCode2 size={13} />{finding.file}:{finding.line}</span><span>{finding.repo}</span><span className="rule-pill">{finding.rule}</span></div></div><button className="icon-button finding-more" aria-label="Finding actions"><MoreHorizontal size={18} /></button></article>)}</div><div className="table-footer"><span>Showing {visible.length} findings</span><button className="text-link">View scan details <ArrowRight size={13} /></button></div></section></>;
+  return (
+    <>
+      <PageHeading
+        eyebrow="CODE INTELLIGENCE"
+        title="Code analysis"
+        description="Analysis findings are shown here when a connected repository has been scanned."
+      />
+      <section className="panel">
+        <EmptyState
+          icon={ShieldAlert}
+          title="No analysis results"
+          description="There are no scan results to show. Connect and analyze a repository to see verified findings here."
+        />
+      </section>
+    </>
+  );
 }

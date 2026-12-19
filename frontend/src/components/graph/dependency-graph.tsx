@@ -1,8 +1,23 @@
 "use client";
-import { ArrowDownRight, ArrowRight, Boxes, ChevronDown, Command, Filter, GitBranch, Globe2, LockKeyhole, Users } from "lucide-react";
-import { PageHeading } from "@/components/ui/workspace-primitives";
+
+import { GitBranch } from "lucide-react";
+import { EmptyState, PageHeading } from "@/components/ui/workspace-primitives";
 
 export function Dependencies() {
-  const nodes = [{ name: "API Router", type: "4 endpoints", icon: Globe2, style: "node-blue" }, { name: "Auth Service", type: "12 functions", icon: LockKeyhole, style: "node-violet" }, { name: "User Model", type: "8 fields", icon: Users, style: "node-green" }, { name: "PostgreSQL", type: "Database", icon: Boxes, style: "node-orange" }];
-  return <><PageHeading eyebrow="CODE INTELLIGENCE" title="Dependency graph" description="Explore how modules connect and where changes could have impact." action={<button className="select-button"><GitBranch size={14} /> platform-api <ChevronDown size={14} /></button>} /><div className="graph-toolbar panel"><div className="graph-legend"><span><i className="legend-dot blue" />Services</span><span><i className="legend-dot violet" />Modules</span><span><i className="legend-dot green" />Data</span></div><div className="table-actions"><button className="select-button">All relationships <ChevronDown size={14} /></button><button className="select-button"><Filter size={14} /> Filters</button></div></div><section className="panel graph-canvas"><div className="graph-watermark">PLATFORM-API · MAIN</div><svg className="graph-lines" viewBox="0 0 900 440" preserveAspectRatio="none" aria-hidden="true"><path d="M225 210 C280 210 275 120 340 120" /><path d="M225 225 C280 225 275 320 340 320" /><path d="M555 120 C620 120 625 210 680 210" /><path d="M555 320 C620 320 625 220 680 220" /><path d="M225 218 C400 218 500 215 680 215" /></svg><div className="graph-node node-one"><div className="graph-node-icon node-blue"><Globe2 size={18} /></div><div><strong>API Router</strong><span>4 endpoints · 12 imports</span></div><ArrowDownRight size={14} className="node-arrow" /></div><div className="graph-node node-two"><div className="graph-node-icon node-violet"><LockKeyhole size={18} /></div><div><strong>Auth Service</strong><span>12 functions · 3 imports</span></div><ArrowDownRight size={14} className="node-arrow" /></div><div className="graph-node node-three"><div className="graph-node-icon node-green"><Users size={18} /></div><div><strong>User Model</strong><span>8 fields · 2 relations</span></div><ArrowDownRight size={14} className="node-arrow" /></div><div className="graph-node node-four"><div className="graph-node-icon node-orange"><Boxes size={18} /></div><div><strong>PostgreSQL</strong><span>1 database · 6 tables</span></div><ArrowDownRight size={14} className="node-arrow" /></div><div className="graph-controls"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Fit graph"><Command size={14} /></button></div></section><div className="graph-bottom"><div><strong>248</strong><span>nodes</span></div><div><strong>516</strong><span>relationships</span></div><div><strong>2</strong><span>circular dependencies</span></div><button className="text-link">View cycles <ArrowRight size={13} /></button></div></>;
+  return (
+    <>
+      <PageHeading
+        eyebrow="CODE INTELLIGENCE"
+        title="Dependency graph"
+        description="Explore relationships discovered in your indexed repositories."
+      />
+      <section className="panel">
+        <EmptyState
+          icon={GitBranch}
+          title="No dependency data"
+          description="Dependency relationships will appear after a repository has been connected and indexed."
+        />
+      </section>
+    </>
+  );
 }

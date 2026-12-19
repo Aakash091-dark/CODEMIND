@@ -9,7 +9,7 @@
 
 ## Current runtime
 
-The marketing, account-entry, and product-preview screens are rendered by the frontend. The backend currently exposes only `GET /api/v1/health`. PostgreSQL with pgvector and Redis are available in local Compose, but the API does not connect to either service yet. Product screens intentionally use labelled sample data.
+The marketing, account-entry, and workspace screens are rendered by the frontend. The backend exposes account endpoints and database readiness under `/api/v1`. Signup and signin issue JWT bearer access tokens; protected routes share a dependency that validates the token and loads the account. The API connects to a PostgreSQL database configured by `DATABASE_URL`; Redis is provisioned in local Compose for future worker use but is not connected yet. Repository and analysis views remain empty until their API integrations are implemented and provide real data.
 
 ## Intended first production slice
 

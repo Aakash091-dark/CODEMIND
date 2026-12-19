@@ -1,9 +1,23 @@
 "use client";
-import { Activity, ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown, Clock3, MoreHorizontal, Users } from "lucide-react";
-import { PageHeading, StatCard } from "@/components/ui/workspace-primitives";
+
+import { Activity } from "lucide-react";
+import { EmptyState, PageHeading } from "@/components/ui/workspace-primitives";
 
 export function Analytics() {
-  const languages = [["Python", "42%", "python"], ["TypeScript", "34%", "typescript"], ["JavaScript", "16%", "javascript"], ["Other", "8%", "other"]];
-  const hotspots = [["src/auth", "24 commits", "High"], ["src/billing", "18 commits", "Medium"], ["src/api", "16 commits", "Medium"], ["src/utils", "11 commits", "Low"]];
-  return <><PageHeading eyebrow="INSIGHTS" title="Engineering analytics" description="Track code health, risk, and activity over time." action={<button className="select-button">Last 30 days <ChevronDown size={14} /></button>} /><div className="stats-grid"><StatCard label="Code health" value="87.4" change="+2.8%" detail="vs previous period" icon={Activity} tone="green" /><StatCard label="Technical debt" value="42h" change="−8h" detail="estimated remediation" icon={Clock3} tone="orange" /><StatCard label="Test coverage" value="78.2%" change="+4.1%" detail="vs previous period" icon={CheckCircle2} tone="blue" /><StatCard label="Active contributors" value="12" change="+2" detail="this month" icon={Users} tone="violet" /></div><div className="dashboard-grid analytics-grid"><section className="panel analytics-health"><div className="panel-heading"><div><h2>Health over time</h2><p>Repository quality score · last 30 days</p></div><span className="chart-legend"><i /> Overall health</span></div><div className="analytics-chart"><div className="chart-y-labels"><span>100</span><span>75</span><span>50</span><span>25</span></div><div className="chart-main"><div className="chart-grid"><i /><i /><i /><i /></div><svg viewBox="0 0 700 180" preserveAspectRatio="none" className="line-chart"><defs><linearGradient id="healthFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#7764f5" stopOpacity=".18" /><stop offset="100%" stopColor="#7764f5" stopOpacity="0" /></linearGradient></defs><path d="M0 126 C45 118 48 110 88 114 S142 92 174 104 S228 90 262 82 S310 100 350 77 S410 86 438 70 S492 78 524 54 S586 67 612 43 S666 49 700 22 L700 180 L0 180Z" fill="url(#healthFill)" /><path d="M0 126 C45 118 48 110 88 114 S142 92 174 104 S228 90 262 82 S310 100 350 77 S410 86 438 70 S492 78 524 54 S586 67 612 43 S666 49 700 22" fill="none" stroke="#7663f5" strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinecap="round" /></svg><div className="chart-x-labels"><span>May 01</span><span>May 08</span><span>May 15</span><span>May 22</span><span>May 29</span></div></div></div></section><section className="panel language-panel"><div className="panel-heading"><div><h2>Languages</h2><p>By lines of code</p></div><button className="icon-button" aria-label="More options"><MoreHorizontal size={18} /></button></div><div className="language-total"><strong>184k</strong><span>lines of code</span></div><div className="language-bar"><i className="python" /><i className="typescript" /><i className="javascript" /><i className="other" /></div><div className="language-list">{languages.map(([name, percent, color]) => <div key={name}><span className={`language-dot ${color}`} />{name}<strong>{percent}</strong></div>)}</div></section></div><section className="panel hotspots-panel"><div className="panel-heading"><div><h2>Change hotspots</h2><p>Frequently modified areas with elevated risk</p></div><button className="text-link">View all <ArrowRight size={13} /></button></div><div className="hotspot-list">{hotspots.map(([path, commits, risk], index) => <div className="hotspot-row" key={path}><span className="hotspot-rank">0{index + 1}</span><strong>{path}</strong><span className="hotspot-commits">{commits} this month</span><span className={`risk-tag ${risk.toLowerCase()}`}>{risk} risk</span><button className="icon-button" aria-label={`Open ${path}`}><ArrowUpRight size={15} /></button></div>)}</div></section></>;
+  return (
+    <>
+      <PageHeading
+        eyebrow="INSIGHTS"
+        title="Engineering analytics"
+        description="Metrics will be calculated from activity in your connected repositories."
+      />
+      <section className="panel">
+        <EmptyState
+          icon={Activity}
+          title="No analytics data"
+          description="There is no repository activity to report yet. Connect a repository to see metrics based on its actual data."
+        />
+      </section>
+    </>
+  );
 }

@@ -2,7 +2,16 @@
 
 ## Current limitations
 
-This repository is a product prototype, not a production SaaS. Authentication, repository authorization, OAuth credential storage, data persistence, rate limiting, audit events, AI calls, source ingestion, static scanning, and test execution are not implemented. Demo screens use synthetic sample data.
+This repository is a product prototype, not a production SaaS. Email/password accounts are stored in the configured PostgreSQL database; repository authorization, OAuth credential storage, rate limiting, audit events, AI calls, source ingestion, static scanning, and test execution are not implemented. The frontend shows empty states rather than fabricated repository or analysis data.
+
+## Account authentication
+
+- Passwords are hashed with Argon2; only the hash is persisted.
+- Signup and signin issue signed JWT bearer access tokens containing the user ID and identity claims. Protected endpoints must use the shared `get_current_user` dependency, which validates the token and reloads the account from PostgreSQL.
+- The frontend stores the access token in `sessionStorage` for the current tab and sends it with the `Authorization: Bearer` header. JavaScript can access this token, so a production deployment should add a strict Content Security Policy and prevent cross-site scripting.
+- Access tokens are stateless and cannot be revoked immediately. Client signout removes the browser's copy; a stolen copy remains valid until its short expiry. Add server-side token revocation or a refresh-token design before relying on immediate logout for sensitive production workflows.
+- Configure a unique `CODEMIND_SECRET_KEY` with at least 32 characters. Keep it and `DATABASE_URL` in environment secrets or the ignored local `.env`, never in the repository.
+- Signup input is validated and email addresses are normalized before persistence. Duplicate emails return a conflict without exposing password hashes.
 
 ## Requirements before connecting private repositories
 
@@ -15,4 +24,4 @@ This repository is a product prototype, not a production SaaS. Authentication, r
 - Execute generated code only in disposable, non-root, network-restricted containers with strict time, CPU, memory, and disk limits.
 - Configure production secrets outside source control and use HTTPS, rate limits, and auditable access controls.
 
-The default credentials in `.env.example` are for a local development environment only and must not be used in a deployed environment.
+`.env.example` contains placeholders only. Rotate database credentials that have been posted in chat, logs, or source control before deploying.
