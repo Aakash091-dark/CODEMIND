@@ -9,6 +9,9 @@ export type AuthUser = {
   email: string;
   display_name: string;
   created_at: string;
+  github_connected: boolean;
+  github_login: string | null;
+  github_connected_at: string | null;
 };
 
 export type AuthResponse = {

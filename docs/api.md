@@ -11,6 +11,9 @@ The API is versioned under `/api/v1`. FastAPI provides an interactive developmen
 | POST | `/api/v1/auth/signin` | Verify credentials and return a bearer token |
 | GET | `/api/v1/auth/me` | Read the user associated with the bearer token |
 | POST | `/api/v1/auth/signout` | Validate the token and return client signout guidance |
+| POST | `/api/v1/github/connect` | Start the authenticated user's GitHub OAuth connection |
+| GET | `/api/v1/github/callback` | Complete the GitHub OAuth callback |
+| GET | `/api/v1/github/repositories` | List repositories authorized for the connected GitHub account |
 
 Signup requires a display name, valid email address, and a password with at least 12 characters. Signup and signin return `access_token`, `token_type` (`bearer`), `expires_in`, and the user profile. The signed JWT includes the user ID (`sub` and `user_id`), email, display name, token type, issuer, and expiry.
 
@@ -24,6 +27,8 @@ Protected API routes must depend on `app.api.dependencies.get_current_user`. It 
 
 Configure `DATABASE_URL` and `CODEMIND_SECRET_KEY` before starting the API. Account endpoints return a clear service-unavailable error if PostgreSQL or the signing key is not configured.
 
+GitHub connection requires `CODEMIND_GITHUB_CLIENT_ID`, `CODEMIND_GITHUB_CLIENT_SECRET`, and `CODEMIND_GITHUB_TOKEN_ENCRYPTION_KEY`. Register `CODEMIND_GITHUB_REDIRECT_URI` as the OAuth App callback URL. The callback validates and consumes a one-time state value associated with the signed-in user, then stores the encrypted GitHub token in that user's database row. The token is never returned to the frontend. Repository listing requires the user's bearer token and reads the current GitHub repository list; it does not persist or index repository contents.
+
 ## Planned
 
-Organization, repository, indexing, assistant, analysis, dependency, test-generation, review, and analytics endpoints are not implemented yet. The frontend shows empty states for these views until their API endpoints return real data.
+Repository indexing, assistant, analysis, dependency, test-generation, review, and analytics endpoints are not implemented yet. The frontend shows empty states for these views until their API endpoints return real data.

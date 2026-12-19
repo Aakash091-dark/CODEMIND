@@ -2,7 +2,7 @@
 
 ## Current limitations
 
-This repository is a product prototype, not a production SaaS. Email/password accounts are stored in the configured PostgreSQL database; repository authorization, OAuth credential storage, rate limiting, audit events, AI calls, source ingestion, static scanning, and test execution are not implemented. The frontend shows empty states rather than fabricated repository or analysis data.
+This repository is a product prototype, not a production SaaS. Email/password accounts and encrypted GitHub OAuth credentials are stored in the configured PostgreSQL database. Rate limiting, audit events, AI calls, source ingestion, static scanning, and test execution are not implemented. The frontend shows empty states rather than fabricated repository or analysis data.
 
 ## Account authentication
 
@@ -15,8 +15,8 @@ This repository is a product prototype, not a production SaaS. Email/password ac
 
 ## Requirements before connecting private repositories
 
-- Use a GitHub App with least-privilege permissions and validate installation/repository access server-side.
-- Encrypt integration credentials at rest and avoid exposing them to the browser or logs.
+- The current integration uses a GitHub OAuth App. Its `repo` scope grants broad access to private repositories, including write capabilities; no write operation is currently exposed by CODEMIND. Prefer a GitHub App with narrowly scoped permissions before production use.
+- OAuth state is single-use and bound to the initiating CODEMIND user. Access tokens are encrypted at rest using `CODEMIND_GITHUB_TOKEN_ENCRYPTION_KEY` and are not exposed to the browser or application responses.
 - Apply organization isolation to every repository operation.
 - Treat repository contents as untrusted data and redact secrets before sending any context to external model providers.
 - Never execute code while ingesting a repository.

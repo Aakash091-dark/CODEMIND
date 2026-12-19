@@ -29,6 +29,9 @@ class UserResponse(BaseModel):
     email: EmailStr
     display_name: str
     created_at: datetime
+    github_connected: bool
+    github_login: str | None
+    github_connected_at: datetime | None
 
 
 class AuthResponse(BaseModel):
@@ -43,3 +46,26 @@ class TokenResponse(AuthResponse):
 
 class MessageResponse(BaseModel):
     message: str
+
+
+class GitHubConnectResponse(BaseModel):
+    authorization_url: str
+
+
+class GitHubRepositoryResponse(BaseModel):
+    id: int
+    name: str
+    full_name: str
+    private: bool
+    html_url: str
+    description: str | None
+    language: str | None
+    default_branch: str
+    updated_at: datetime
+    pushed_at: datetime | None
+
+
+class GitHubRepositoriesResponse(BaseModel):
+    connected: bool
+    github_login: str | None
+    repositories: list[GitHubRepositoryResponse]

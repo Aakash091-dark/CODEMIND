@@ -77,6 +77,8 @@ python main.py
 
 The backend reads `DATABASE_URL` and `CODEMIND_SECRET_KEY` from its environment or the root `.env`. Use the `postgresql+psycopg://` driver prefix; Neon connection strings must enable TLS (`sslmode=require`). Never commit `.env` or paste a database URL into source code.
 
+To enable GitHub, create a GitHub OAuth App with callback URL `http://localhost:8000/api/v1/github/callback`. Put its client ID and secret in `CODEMIND_GITHUB_CLIENT_ID` and `CODEMIND_GITHUB_CLIENT_SECRET` in `.env`, and set `CODEMIND_GITHUB_TOKEN_ENCRYPTION_KEY` to a new Fernet key generated with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. The configured OAuth scope allows access to all repositories the user can access, including private repositories, and includes write permissions granted by GitHub's `repo` scope. Keep these values private and stable; losing the encryption key prevents access to stored connections. For Docker, recreate the backend after setting these values.
+
 `python main.py` applies pending Alembic migrations before starting the development server. To run migrations separately, use `python -m alembic upgrade head`, then `python -m uvicorn app.main:app --reload`.
 
 Run backend tests from the repository root with `python -m pytest backend\app\tests`.
@@ -85,6 +87,6 @@ Run backend tests from the repository root with `python -m pytest backend\app\te
 
 The API persists user accounts in the configured PostgreSQL database and includes signup, signin, current-user, signout, and health endpoints. Passwords are Argon2-hashed; signup/signin return signed JWT bearer tokens containing the user's ID and identity claims. The frontend stores the access token for the current browser tab and sends it as `Authorization: Bearer ...` on authenticated API calls. Database changes use Alembic migrations.
 
-Repository indexing, GitHub OAuth, real AI answers, scanner execution, and sandboxed tests remain future work. The frontend no longer displays fabricated repository, analysis, usage, or analytics values; product screens show empty states until those services provide real data. The signed-in account profile is loaded from the API.
+GitHub OAuth connection and authorized repository listing are implemented. Repository indexing, real AI answers, scanner execution, and sandboxed tests remain future work. The frontend no longer displays fabricated repository, analysis, usage, or analytics values; product screens show empty states until those services provide real data. The signed-in account profile is loaded from the API.
 
 See [docs/architecture.md](docs/architecture.md), [docs/api.md](docs/api.md), [docs/database.md](docs/database.md), [docs/security.md](docs/security.md), and [docs/deployment.md](docs/deployment.md) for implementation boundaries and next steps.

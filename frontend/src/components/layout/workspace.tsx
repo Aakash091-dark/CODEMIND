@@ -33,6 +33,10 @@ import { Tests } from "@/components/editor/test-generation";
 import { Logo, EmptyState } from "@/components/ui/workspace-primitives";
 import { ApiError, clearAccessToken } from "@/lib/api";
 import { getCurrentUser, type AuthUser } from "@/lib/auth";
+import {
+  beginGitHubConnection,
+  getGitHubRepositories
+} from "@/lib/github";
 import { useRepositories } from "@/stores/repository-store";
 import type { ViewId } from "@/types/view";
 
@@ -105,18 +109,23 @@ function initials(user: AuthUser): string {
 export default function Workspace({ initialView }: { initialView: ViewId }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { repositories } = useRepositories();
+  const { repositories, setRepositories } = useRepositories();
   const activeView = pathViews[pathname] ?? initialView;
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState("");
   const [search, setSearch] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
+  const [githubLoading, setGithubLoading] = useState(false);
+  const [githubError, setGithubError] = useState("");
+  const [githubConnectionError, setGithubConnectionError] = useState("");
+  const [githubNotice, setGithubNotice] = useState("");
+  const [githubConnecting, setGithubConnecting] = useState(false);
 
   const searchResults = useMemo(
     () =>
       repositories.filter((repo) =>
-        `${repo.owner}/${repo.name}`.toLowerCase().includes(search.toLowerCase())
+        repo.full_name.toLowerCase().includes(search.toLowerCase())
       ),
     [repositories, search]
   );
@@ -148,15 +157,98 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
     };
   }, [router]);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const connectionStatus = url.searchParams.get("github");
+    if (!connectionStatus) return;
+
+    if (connectionStatus === "connected") {
+      setGithubNotice("GitHub connected successfully.");
+    } else {
+      const notices: Record<string, string> = {
+        cancelled: "GitHub connection was cancelled.",
+        invalid_callback: "GitHub returned an incomplete authorization response.",
+        invalid_state: "The GitHub authorization expired or was invalid. Please try again.",
+        expired_state: "The GitHub authorization expired. Please try again.",
+        connection_failed: "GitHub authorization could not be completed. Please try again.",
+        account_unavailable: "Your CODEMIND account is unavailable. Please sign in again.",
+        not_configured: "GitHub integration is not configured on the server."
+      };
+      setGithubConnectionError(
+        notices[connectionStatus] ?? "GitHub connection could not be completed."
+      );
+    }
+
+    url.searchParams.delete("github");
+    window.history.replaceState(window.history.state, "", url.toString());
+  }, []);
+
+  useEffect(() => {
+    if (!user?.github_connected) {
+      setRepositories([]);
+      setGithubLoading(false);
+      return;
+    }
+    let active = true;
+    setGithubLoading(true);
+    setGithubError("");
+    getGitHubRepositories()
+      .then((response) => {
+        if (active) setRepositories(response.repositories);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setGithubError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load repositories from GitHub."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setGithubLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [setRepositories, user?.github_connected]);
+
+  async function connectGitHub() {
+    setGithubConnectionError("");
+    setGithubConnecting(true);
+    try {
+      const response = await beginGitHubConnection();
+      window.location.assign(response.authorization_url);
+    } catch (error) {
+      setGithubConnectionError(
+        error instanceof Error
+          ? error.message
+          : "Unable to start GitHub authorization."
+      );
+      setGithubConnecting(false);
+    }
+  }
+
   function go(view: ViewId) {
     setMobileNav(false);
     router.push(viewPaths[view]);
   }
 
   function renderContent() {
+    if (!user) return null;
     switch (activeView) {
       case "repositories":
-        return <Repositories repositories={repositories} />;
+        return (
+          <Repositories
+            connected={user.github_connected}
+            repositories={repositories}
+            isLoading={githubLoading}
+            error={githubError}
+            connectionError={githubConnectionError}
+            isConnecting={githubConnecting}
+            onConnect={connectGitHub}
+          />
+        );
       case "assistant":
         return <Assistant />;
       case "analysis":
@@ -172,9 +264,17 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
       case "analytics":
         return <Analytics />;
       case "settings":
-        return user ? <Settings user={user} /> : null;
+        return (
+          <Settings
+            user={user}
+            connectionError={githubConnectionError}
+            connectionNotice={githubNotice}
+            isConnecting={githubConnecting}
+            onConnect={connectGitHub}
+          />
+        );
       default:
-        return <Dashboard go={go} />;
+        return <Dashboard go={go} connected={user.github_connected} />;
     }
   }
 
@@ -312,7 +412,7 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
                         </div>
                         <span>
                           <strong>{repo.name}</strong>
-                          <small>{repo.owner}/{repo.name}</small>
+                          <small>{repo.full_name}</small>
                         </span>
                       </button>
                     ))
@@ -340,7 +440,11 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
             <span>© 2026 CODEMIND</span>
             <span>
               {repositories.length === 0
-                ? "No repository data available"
+                ? user.github_connected
+                  ? githubLoading
+                    ? "Loading GitHub repositories"
+                    : "No repositories returned by GitHub"
+                  : "Connect GitHub to view repositories"
                 : `${repositories.length} connected repositories`}
             </span>
           </footer>

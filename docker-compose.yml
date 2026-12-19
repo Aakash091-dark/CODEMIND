@@ -22,6 +22,11 @@ services:
       CODEMIND_CORS_ORIGINS: '["http://localhost:3000"]'
       CODEMIND_SECRET_KEY: ${CODEMIND_SECRET_KEY:?Set CODEMIND_SECRET_KEY in the root .env file}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to the rotated Neon connection string in the root .env file}
+      CODEMIND_GITHUB_CLIENT_ID: ${CODEMIND_GITHUB_CLIENT_ID:-}
+      CODEMIND_GITHUB_CLIENT_SECRET: ${CODEMIND_GITHUB_CLIENT_SECRET:-}
+      CODEMIND_GITHUB_TOKEN_ENCRYPTION_KEY: ${CODEMIND_GITHUB_TOKEN_ENCRYPTION_KEY:-}
+      CODEMIND_GITHUB_REDIRECT_URI: ${CODEMIND_GITHUB_REDIRECT_URI:-http://localhost:8000/api/v1/github/callback}
+      CODEMIND_FRONTEND_URL: ${CODEMIND_FRONTEND_URL:-http://localhost:3000}
     ports:
       - "8000:8000"
     healthcheck:
