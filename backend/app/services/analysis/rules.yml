@@ -1,0 +1,25 @@
+rules:
+  - id: codemind.python.dynamic-eval
+    languages:
+      - python
+    message: Avoid evaluating dynamically constructed code.
+    severity: ERROR
+    pattern: eval(...)
+  - id: codemind.python.dynamic-exec
+    languages:
+      - python
+    message: Avoid executing dynamically constructed code.
+    severity: ERROR
+    pattern: exec(...)
+  - id: codemind.python.shell-true
+    languages:
+      - python
+    message: Shell execution with untrusted input can enable command injection.
+    severity: ERROR
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+  - id: codemind.python.insecure-pickle
+    languages:
+      - python
+    message: Loading pickle data can execute code from untrusted input.
+    severity: WARNING
+    pattern: pickle.loads(...)

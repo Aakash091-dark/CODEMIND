@@ -1,0 +1,25 @@
+# Isolated test runner for executing AI-generated tests safely
+FROM python:3.11-slim
+
+# Create non-root user for security
+RUN groupadd -g 10001 testrunner && \
+    useradd -u 10001 -g testrunner -m -s /bin/sh testrunner
+
+# Install test dependencies
+RUN pip install --no-cache-dir \
+    pytest>=8.3,<9 \
+    pytest-cov>=6.0,<7 \
+    hypothesis>=6.112,<7 \
+    coverage>=7.6,<8
+
+# Set working directory
+WORKDIR /source
+
+# Default user (will be overridden at runtime)
+USER testrunner
+
+# Health check
+HEALTHCHECK NONE
+
+# No default command - specified at runtime
+CMD ["pytest"]

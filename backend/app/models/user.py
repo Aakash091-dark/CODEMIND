@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import BigInteger, Boolean, DateTime, String, Text, Uuid, false, func
@@ -18,7 +18,7 @@ class User(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
     )
     github_connected: Mapped[bool] = mapped_column(
         Boolean,
@@ -34,6 +34,14 @@ class User(Base):
     )
     github_connected_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
+        nullable=True,
+    )
+    github_oauth_client_id: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+    github_oauth_client_secret_encrypted: Mapped[str | None] = mapped_column(
+        Text,
         nullable=True,
     )
     github_oauth_state_hash: Mapped[str | None] = mapped_column(

@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -15,6 +15,8 @@ from app.core.database import get_db
 from app.models.user import User
 from app.schemas.auth import (
     GitHubConnectResponse,
+    GitHubOAuthConfigurationRequest,
+    GitHubOAuthConfigurationResponse,
     GitHubRepositoriesResponse,
     GitHubRepositoryResponse,
 )
@@ -23,7 +25,9 @@ from app.services.github.oauth import (
     GitHubIntegrationError,
     build_authorization_url,
     decrypt_access_token,
+    decrypt_credential,
     encrypt_access_token,
+    encrypt_credential,
     exchange_code_for_token,
     get_github_profile,
     list_authorized_repositories,
@@ -40,9 +44,61 @@ def _state_digest(state: str) -> str:
 def _settings_redirect(status_code: str) -> RedirectResponse:
     settings = get_settings()
     query = urlencode({"github": status_code})
+    page = "dashboard" if status_code == "connected" else "settings"
     return RedirectResponse(
-        f"{settings.frontend_url.rstrip('/')}/settings?{query}",
+        f"{settings.frontend_url.rstrip('/')}/{page}?{query}",
         status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.get(
+    "/configuration",
+    response_model=GitHubOAuthConfigurationResponse,
+)
+def get_github_configuration(
+    user: User = Depends(get_current_user),
+) -> GitHubOAuthConfigurationResponse:
+    return GitHubOAuthConfigurationResponse(
+        configured=bool(
+            user.github_oauth_client_id
+            and user.github_oauth_client_secret_encrypted
+        ),
+        redirect_uri=get_settings().github_redirect_uri,
+        homepage_url=get_settings().frontend_url,
+    )
+
+
+@router.post(
+    "/configuration",
+    response_model=GitHubOAuthConfigurationResponse,
+)
+def save_github_configuration(
+    payload: GitHubOAuthConfigurationRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> GitHubOAuthConfigurationResponse:
+    try:
+        encrypted_secret = encrypt_credential(payload.client_secret)
+    except GitHubConfigurationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+    user.github_oauth_client_id = payload.client_id
+    user.github_oauth_client_secret_encrypted = encrypted_secret
+    user.github_connected = False
+    user.github_login = None
+    user.github_user_id = None
+    user.github_access_token_encrypted = None
+    user.github_connected_at = None
+    user.github_oauth_state_hash = None
+    user.github_oauth_state_expires_at = None
+    db.commit()
+    return GitHubOAuthConfigurationResponse(
+        configured=True,
+        redirect_uri=get_settings().github_redirect_uri,
+        homepage_url=get_settings().frontend_url,
     )
 
 
@@ -51,9 +107,18 @@ def begin_github_connection(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> GitHubConnectResponse:
+    if not user.github_oauth_client_id or not user.github_oauth_client_secret_encrypted:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Set up your GitHub OAuth App in Settings before connecting.",
+        )
+
     state = secrets.token_urlsafe(32)
     try:
-        authorization_url = build_authorization_url(state)
+        authorization_url = build_authorization_url(
+            state,
+            user.github_oauth_client_id,
+        )
     except GitHubConfigurationError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -62,7 +127,7 @@ def begin_github_connection(
 
     user.github_oauth_state_hash = _state_digest(state)
     user.github_oauth_state_expires_at = (
-        datetime.now(timezone.utc) + OAUTH_STATE_TTL
+        datetime.now(UTC) + OAUTH_STATE_TTL
     )
     db.commit()
     return GitHubConnectResponse(authorization_url=authorization_url)
@@ -89,14 +154,16 @@ def github_oauth_callback(
 
     expires_at = user.github_oauth_state_expires_at
     if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if expires_at <= datetime.now(timezone.utc):
+        expires_at = expires_at.replace(tzinfo=UTC)
+    if expires_at <= datetime.now(UTC):
         user.github_oauth_state_hash = None
         user.github_oauth_state_expires_at = None
         db.commit()
         return _settings_redirect("expired_state")
 
     user_id: UUID = user.id
+    client_id = user.github_oauth_client_id
+    encrypted_client_secret = user.github_oauth_client_secret_encrypted
     consumed = db.execute(
         update(User)
         .where(
@@ -114,7 +181,10 @@ def github_oauth_callback(
     db.commit()
 
     try:
-        access_token = exchange_code_for_token(code)
+        if not client_id or not encrypted_client_secret:
+            return _settings_redirect("configuration_required")
+        client_secret = decrypt_credential(encrypted_client_secret)
+        access_token = exchange_code_for_token(code, client_id, client_secret)
         github_profile = get_github_profile(access_token)
         encrypted_access_token = encrypt_access_token(access_token)
     except GitHubIntegrationError:
@@ -127,7 +197,7 @@ def github_oauth_callback(
     user.github_login = github_profile["login"]
     user.github_user_id = github_profile["id"]
     user.github_access_token_encrypted = encrypted_access_token
-    user.github_connected_at = datetime.now(timezone.utc)
+    user.github_connected_at = datetime.now(UTC)
     db.commit()
     return _settings_redirect("connected")
 

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import jwt
@@ -29,7 +29,7 @@ def create_access_token(user_id: UUID, email: str, display_name: str) -> str:
         raise RuntimeError(
             "CODEMIND_SECRET_KEY is not configured. Set it before using account APIs."
         )
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expires_at = now + timedelta(minutes=settings.auth_token_expiry_minutes)
     return jwt.encode(
         {

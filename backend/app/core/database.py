@@ -3,8 +3,8 @@ from functools import lru_cache
 
 from fastapi import HTTPException, status
 from sqlalchemy import create_engine
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings, normalize_database_url

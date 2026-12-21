@@ -35,8 +35,16 @@ import { ApiError, clearAccessToken } from "@/lib/api";
 import { getCurrentUser, type AuthUser } from "@/lib/auth";
 import {
   beginGitHubConnection,
-  getGitHubRepositories
+  getGitHubConfiguration,
+  getGitHubRepositories,
+  saveGitHubConfiguration
 } from "@/lib/github";
+import {
+  getImportedRepositories,
+  toWorkspaceRepository,
+  type ImportedRepository
+} from "@/lib/repositories";
+import type { Repository } from "@/stores/repository-store";
 import { useRepositories } from "@/stores/repository-store";
 import type { ViewId } from "@/types/view";
 
@@ -116,11 +124,16 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
   const [authError, setAuthError] = useState("");
   const [search, setSearch] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
-  const [githubLoading, setGithubLoading] = useState(false);
+  const [githubLoading, setGithubLoading] = useState(true);
   const [githubError, setGithubError] = useState("");
   const [githubConnectionError, setGithubConnectionError] = useState("");
   const [githubNotice, setGithubNotice] = useState("");
   const [githubConnecting, setGithubConnecting] = useState(false);
+  const [githubOAuthConfigured, setGithubOAuthConfigured] = useState(false);
+  const [githubConfigurationLoading, setGithubConfigurationLoading] = useState(true);
+  const [githubConfigurationSaving, setGithubConfigurationSaving] = useState(false);
+  const [githubRedirectUri, setGithubRedirectUri] = useState("");
+  const [githubHomepageUrl, setGithubHomepageUrl] = useState("");
 
   const searchResults = useMemo(
     () =>
@@ -158,6 +171,34 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
   }, [router]);
 
   useEffect(() => {
+    if (!user) return;
+    let active = true;
+    setGithubConfigurationLoading(true);
+    getGitHubConfiguration()
+      .then((configuration) => {
+        if (!active) return;
+        setGithubOAuthConfigured(configuration.configured);
+        setGithubRedirectUri(configuration.redirect_uri);
+        setGithubHomepageUrl(configuration.homepage_url);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setGithubConnectionError(
+            error instanceof Error
+              ? error.message
+              : "Unable to check GitHub setup."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setGithubConfigurationLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  useEffect(() => {
     const url = new URL(window.location.href);
     const connectionStatus = url.searchParams.get("github");
     if (!connectionStatus) return;
@@ -170,9 +211,10 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
         invalid_callback: "GitHub returned an incomplete authorization response.",
         invalid_state: "The GitHub authorization expired or was invalid. Please try again.",
         expired_state: "The GitHub authorization expired. Please try again.",
-        connection_failed: "GitHub authorization could not be completed. Please try again.",
+        connection_failed: "GitHub authorization failed. Check your OAuth App Client ID, Client Secret, and callback URL in Settings, then try again.",
         account_unavailable: "Your CODEMIND account is unavailable. Please sign in again.",
-        not_configured: "GitHub integration is not configured on the server."
+        not_configured: "GitHub connection could not be completed. Check your OAuth App details in Settings and try again.",
+        configuration_required: "Your GitHub OAuth App setup is missing. Add your app details in Settings and connect again."
       };
       setGithubConnectionError(
         notices[connectionStatus] ?? "GitHub connection could not be completed."
@@ -184,25 +226,53 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
   }, []);
 
   useEffect(() => {
-    if (!user?.github_connected) {
-      setRepositories([]);
-      setGithubLoading(false);
-      return;
-    }
+    if (!user) return;
     let active = true;
     setGithubLoading(true);
     setGithubError("");
-    getGitHubRepositories()
-      .then((response) => {
-        if (active) setRepositories(response.repositories);
-      })
-      .catch((error: unknown) => {
+    const githubRequest: Promise<Repository[]> = user.github_connected
+      ? getGitHubRepositories().then((response) =>
+          response.repositories.map((repository) => ({
+            ...repository,
+            source_type: "github" as const,
+            file_count: null
+          }))
+        )
+      : Promise.resolve([]);
+    Promise.all([
+      githubRequest.catch((error: unknown) => {
         if (active) {
           setGithubError(
             error instanceof Error
               ? error.message
               : "Unable to load repositories from GitHub."
           );
+        }
+        return [];
+      }),
+      getImportedRepositories()
+        .then((response) =>
+          response.repositories.map(toWorkspaceRepository)
+        )
+        .catch((error: unknown) => {
+          if (active) {
+            setGithubError((current) =>
+              [
+                current,
+                error instanceof Error
+                  ? error.message
+                  : "Unable to load imported repositories."
+              ]
+                .filter(Boolean)
+                .join(" ")
+            );
+          }
+          return [];
+        })
+    ])
+      .then(([githubRepositories, importedRepositories]) => {
+        if (active) {
+          setRepositories([...githubRepositories, ...importedRepositories]);
         }
       })
       .finally(() => {
@@ -211,21 +281,69 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
     return () => {
       active = false;
     };
-  }, [setRepositories, user?.github_connected]);
+  }, [setRepositories, user]);
+
+  function addImportedRepository(imported: ImportedRepository) {
+    const repository = toWorkspaceRepository(imported);
+    setRepositories((current) => [
+      repository,
+      ...current.filter(
+        (existing) =>
+          existing.source_type !== repository.source_type
+          || existing.id !== repository.id
+      )
+    ]);
+  }
 
   async function connectGitHub() {
     setGithubConnectionError("");
+    if (!githubOAuthConfigured) {
+      go("settings");
+      return;
+    }
     setGithubConnecting(true);
     try {
       const response = await beginGitHubConnection();
       window.location.assign(response.authorization_url);
     } catch (error) {
+      const message = error instanceof Error ? error.message : "";
       setGithubConnectionError(
-        error instanceof Error
-          ? error.message
-          : "Unable to start GitHub authorization."
+        error instanceof ApiError && error.status === 409
+          ? "Set up your GitHub OAuth App in Settings before connecting."
+          : message || "Unable to start GitHub authorization. Please try again."
       );
       setGithubConnecting(false);
+    }
+  }
+
+  async function saveGitHubOAuthConfiguration(
+    clientId: string,
+    clientSecret: string
+  ) {
+    setGithubConfigurationSaving(true);
+    setGithubConnectionError("");
+    try {
+      const configuration = await saveGitHubConfiguration(clientId, clientSecret);
+      setGithubOAuthConfigured(configuration.configured);
+      setGithubRedirectUri(configuration.redirect_uri);
+      setGithubHomepageUrl(configuration.homepage_url);
+      setUser((currentUser) =>
+        currentUser
+          ? {
+              ...currentUser,
+              github_connected: false,
+              github_login: null,
+              github_connected_at: null
+            }
+          : currentUser
+      );
+      setRepositories((currentRepositories) =>
+        currentRepositories.filter(
+          (repository) => repository.source_type !== "github"
+        )
+      );
+    } finally {
+      setGithubConfigurationSaving(false);
     }
   }
 
@@ -252,11 +370,25 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
       case "assistant":
         return <Assistant />;
       case "analysis":
-        return <Analysis />;
+        return (
+          <Analysis
+            repositories={repositories}
+            isLoadingRepositories={githubLoading}
+            repositoriesError={githubError}
+            go={go}
+          />
+        );
       case "dependencies":
         return <Dependencies />;
       case "tests":
-        return <Tests />;
+        return (
+          <Tests
+            repositories={repositories}
+            isLoadingRepositories={githubLoading}
+            repositoriesError={githubError}
+            go={go}
+          />
+        );
       case "reviews":
         return <Reviews />;
       case "architecture":
@@ -269,12 +401,33 @@ export default function Workspace({ initialView }: { initialView: ViewId }) {
             user={user}
             connectionError={githubConnectionError}
             connectionNotice={githubNotice}
+            githubOAuthConfigured={githubOAuthConfigured}
+            githubConfigurationLoading={githubConfigurationLoading}
+            githubHomepageUrl={githubHomepageUrl}
+            githubRedirectUri={githubRedirectUri}
             isConnecting={githubConnecting}
+            isSavingGitHubConfiguration={githubConfigurationSaving}
             onConnect={connectGitHub}
+            onSaveGitHubConfiguration={saveGitHubOAuthConfiguration}
+            onViewImportOptions={() => go("overview")}
           />
         );
       default:
-        return <Dashboard go={go} connected={user.github_connected} />;
+        return (
+          <Dashboard
+            go={go}
+            connected={user.github_connected}
+            oauthConfigured={githubOAuthConfigured}
+            repositories={repositories}
+            isLoadingRepositories={githubLoading}
+            repositoriesError={githubError}
+            connectionNotice={githubNotice}
+            isConnecting={githubConnecting}
+            connectionError={githubConnectionError}
+            onConnect={connectGitHub}
+            onImported={addImportedRepository}
+          />
+        );
     }
   }
 

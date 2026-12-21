@@ -10,16 +10,21 @@ import {
 } from "react";
 
 export type Repository = {
-  id: number;
+  id: number | string;
   name: string;
   full_name: string;
-  private: boolean;
-  html_url: string;
+  owner: string | null;
+  source_type: "github" | "public_url" | "zip";
+  private: boolean | null;
+  html_url: string | null;
   description: string | null;
   language: string | null;
-  default_branch: string;
+  default_branch: string | null;
+  branch_count: number | null;
+  created_at: string | null;
   updated_at: string;
   pushed_at: string | null;
+  file_count: number | null;
 };
 
 type RepositoryContextValue = {

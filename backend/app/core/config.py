@@ -24,11 +24,15 @@ class Settings(BaseSettings):
         default=None,
         validation_alias="CODEMIND_SECRET_KEY",
     )
-    github_client_id: SecretStr | None = None
-    github_client_secret: SecretStr | None = None
     github_token_encryption_key: SecretStr | None = None
     github_redirect_uri: str = "http://localhost:8000/api/v1/github/callback"
     frontend_url: str = "http://localhost:3000"
+    llm_provider: str = "ollama"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_code_model: str = "qwen3-coder"
+    ollama_reasoning_model: str = "deepseek-r1"
+    llm_timeout_seconds: int = Field(default=120, ge=5, le=600)
+    test_runner_image: str = "codemind-test-runner:latest"
     auth_token_expiry_minutes: int = Field(default=60, ge=5, le=60 * 24)
     cors_origins: list[str] = Field(
         default_factory=lambda: [
@@ -49,18 +53,6 @@ class Settings(BaseSettings):
             )
         if self.environment.lower() in {"production", "staging"} and self.database_url is None:
             raise ValueError("DATABASE_URL must be configured before startup.")
-
-    @property
-    def github_oauth_configured(self) -> bool:
-        return all(
-            value is not None and bool(value.get_secret_value())
-            for value in (
-                self.github_client_id,
-                self.github_client_secret,
-                self.github_token_encryption_key,
-            )
-        )
-
 
 def normalize_database_url(database_url: SecretStr) -> str:
     value = database_url.get_secret_value()

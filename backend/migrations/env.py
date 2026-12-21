@@ -1,11 +1,14 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
-
 from app.core.config import get_settings, normalize_database_url
 from app.models.base import Base
+from app.models.imported_repository import (  # noqa: F401
+    ImportedRepository,
+    ImportedRepositoryFile,
+)
 from app.models.user import User  # noqa: F401
+from sqlalchemy import engine_from_config, pool
 
 config = context.config
 if config.config_file_name is not None:
